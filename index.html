@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>利息借款计算器</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --content: #f1f3f6;
+      --border: #dfe3ea;
+      --border-soft: #ebeef3;
+      --fg: #181c24;
+      --muted: #616b7c;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --link: #2563eb;
+      --success: #15803d;
+      --warning: #d97706;
+      --chart-1: #2563eb;
+      --chart-2: #f59e0b;
+      --chart-3: #10b981;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f131a;
+        --card: #171c26;
+        --content: #1e2533;
+        --border: #2c3547;
+        --border-soft: #242c3c;
+        --fg: #eef2f8;
+        --muted: #98a4b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --link: #60a5fa;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --chart-1: #3b82f6;
+        --chart-2: #fbbf24;
+        --chart-3: #34d399;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 20px 16px 32px; }
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      cursor: pointer; transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-link { background: transparent; border: none; color: var(--link); padding: 0; font-size: 12px; cursor: pointer; }
+    .btn-link:hover { text-decoration: underline; }
+
+    .grid-main { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+    @media (min-width: 960px) {
+      .grid-main { grid-template-columns: 5fr 7fr; }
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .card-flush { padding: 0; overflow: hidden; }
+    .stack > * + * { margin-top: 16px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; }
+    .section-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .label { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .input-wrap { position: relative; }
+    input[type="number"], input[type="date"], select {
+      width: 100%; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--content); color: var(--fg); padding: 8px 12px;
+      font-size: 14px; outline: none; font-variant-numeric: tabular-nums;
+    }
+    input[type="number"].has-unit { padding-right: 58px; }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+    .unit-tag {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      font-size: 12px; color: var(--muted); pointer-events: none;
+    }
+
+    .seg {
+      display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+    }
+    .seg button {
+      border: none; background: transparent; color: var(--fg); font-size: 12px;
+      padding: 3px 8px; cursor: pointer;
+    }
+    .seg button[aria-pressed="true"] { background: var(--primary); color: var(--primary-fg); }
+
+    .method-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .method-btn {
+      border: 1px solid var(--border); background: var(--content); color: var(--fg);
+      border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer;
+    }
+    .method-btn.span-2 { grid-column: span 2; display: flex; align-items: center; justify-content: space-between; }
+    .method-btn .m-title { font-size: 12px; font-weight: 600; }
+    .method-btn .m-sub { font-size: 12px; opacity: 0.72; }
+    .method-btn[aria-pressed="true"] {
+      background: var(--primary); color: var(--primary-fg); border-color: var(--primary);
+    }
+
+    .quick-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .quick-btn {
+      font-size: 12px; padding: 2px 8px; border-radius: 5px;
+      border: 1px solid var(--border); background: var(--content); color: var(--muted); cursor: pointer;
+    }
+    .quick-btn:hover { color: var(--fg); border-color: var(--primary); }
+
+    details { border-top: 1px solid var(--border); padding-top: 12px; }
+    summary { font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; user-select: none; }
+    .adv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    @media (max-width: 520px) { .adv-grid { grid-template-columns: 1fr; } }
+
+    .hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .hero-val { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .hero-sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .irr-box { text-align: right; }
+    @media (max-width: 520px) { .irr-box { text-align: left; } }
+    .irr-val { font-size: 20px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    @media (min-width: 600px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi-box {
+      background: var(--content); border: 1px solid var(--border-soft);
+      border-radius: 8px; padding: 10px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-num { font-size: 14px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .text-warn { color: var(--warning); }
+    .text-ok { color: var(--success); }
+    .text-muted { color: var(--muted); }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .bar-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+    .bar-track { height: 12px; border-radius: 999px; overflow: hidden; background: var(--content); display: flex; }
+    .bar-p { background: var(--chart-1); transition: width 0.25s; }
+    .bar-i { background: var(--chart-2); transition: width 0.25s; }
+
+    .notice {
+      border: 1px solid var(--warning); background: var(--content);
+      border-radius: 8px; padding: 8px 12px; font-size: 12px;
+    }
+    .hidden { display: none !important; }
+
+    .tab-bar {
+      display: flex; gap: 6px; padding: 12px 16px 10px;
+      border-bottom: 1px solid var(--border); overflow-x: auto; white-space: nowrap;
+    }
+    .tab-btn {
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border); background: transparent; color: var(--fg); cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary); color: var(--primary-fg); border-color: var(--primary);
+    }
+    .tab-panel { padding: 16px; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+    thead { background: var(--content); color: var(--muted); border-bottom: 1px solid var(--border); }
+    th, td { padding: 8px 10px; white-space: nowrap; }
+    th.left, td.left { text-align: left; }
+    tbody tr { border-top: 1px solid var(--border-soft); }
+    tbody tr:hover { background: var(--content); }
+    tbody tr.active-row { background: var(--content); font-weight: 600; }
+    .badge {
+      display: inline-block; padding: 1px 6px; border-radius: 4px;
+      background: var(--primary); color: var(--primary-fg); font-size: 11px; margin-left: 4px;
+    }
+
+    .prepay-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .prepay-grid { grid-template-columns: repeat(3, 1fr); } }
+    .prepay-note {
+      background: var(--content); border: 1px solid var(--border-soft);
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--muted);
+    }
+    .toast {
+      position: fixed; right: 16px; bottom: 16px; z-index: 99;
+      background: var(--primary); color: var(--primary-fg);
+      padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>利息借款计算器</h1>
+        <p>支持 5 种还款方式、年/月/日利率互转、真实年化 IRR 测算、方案对比与提前还款模拟</p>
+      </div>
+      <div class="actions">
+        <button id="btnCopySummary" type="button" class="btn">复制结果</button>
+        <button id="btnExportCsv" type="button" class="btn btn-primary">导出计划表 CSV</button>
+      </div>
+    </header>
+
+    <div class="grid-main">
+      <!-- Left: Inputs -->
+      <section class="card stack">
+        <div class="section-head">
+          <h2>借款参数</h2>
+          <button id="btnReset" type="button" class="btn-link">恢复默认</button>
+        </div>
+
+        <div class="field">
+          <span class="label">还款方式</span>
+          <div id="methodGroup" class="method-grid">
+            <button type="button" data-method="equal_installment" aria-pressed="true" class="method-btn">
+              <div class="m-title">等额本息</div>
+              <div class="m-sub">月供固定</div>
+            </button>
+            <button type="button" data-method="equal_principal" aria-pressed="false" class="method-btn">
+              <div class="m-title">等额本金</div>
+              <div class="m-sub">月供逐月递减</div>
+            </button>
+            <button type="button" data-method="interest_first" aria-pressed="false" class="method-btn">
+              <div class="m-title">先息后本</div>
+              <div class="m-sub">到期还本金</div>
+            </button>
+            <button type="button" data-method="lump_sum" aria-pressed="false" class="method-btn">
+              <div class="m-title">到期还本付息</div>
+              <div class="m-sub">一次结清</div>
+            </button>
+            <button type="button" data-method="flat_rate" aria-pressed="false" class="method-btn span-2">
+              <span class="m-title">等本等息（分期常见）</span>
+              <span class="m-sub">按初始本金计息</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top">
+            <label for="principalInput" class="label">借款金额</label>
+            <div class="seg">
+              <button type="button" data-amount-unit="yuan" aria-pressed="false">元</button>
+              <button type="button" data-amount-unit="wan" aria-pressed="true">万元</button>
+            </div>
+          </div>
+          <div class="input-wrap">
+            <input id="principalInput" class="has-unit" type="number" min="0" step="any" value="10" />
+            <span id="principalUnitLabel" class="unit-tag">万元</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick-amount="10000" class="quick-btn quick-amt">1万</button>
+            <button type="button" data-quick-amount="50000" class="quick-btn quick-amt">5万</button>
+            <button type="button" data-quick-amount="100000" class="quick-btn quick-amt">10万</button>
+            <button type="button" data-quick-amount="300000" class="quick-btn quick-amt">30万</button>
+            <button type="button" data-quick-amount="1000000" class="quick-btn quick-amt">100万</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top">
+            <label for="termInput" class="label">借款期限</label>
+            <div class="seg">
+              <button type="button" data-term-unit="month" aria-pressed="true">月</button>
+              <button type="button" data-term-unit="year" aria-pressed="false">年</button>
+              <button type="button" data-term-unit="day" aria-pressed="false">天</button>
+            </div>
+          </div>
+          <div class="input-wrap">
+            <input id="termInput" class="has-unit" type="number" min="1" step="1" value="12" />
+            <span id="termUnitLabel" class="unit-tag">个月</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick-term="6" data-quick-unit="month" class="quick-btn quick-term">6期</button>
+            <button type="button" data-quick-term="12" data-quick-unit="month" class="quick-btn quick-term">12期</button>
+            <button type="button" data-quick-term="24" data-quick-unit="month" class="quick-btn quick-term">24期</button>
+            <button type="button" data-quick-term="36" data-quick-unit="month" class="quick-btn quick-term">36期</button>
+            <button type="button" data-quick-term="10" data-quick-unit="year" class="quick-btn quick-term">10年</button>
+            <button type="button" data-quick-term="30" data-quick-unit="year" class="quick-btn quick-term">30年</button>
+          </div>
+          <div id="dayTermNotice" class="hidden text-warn" style="font-size:12px;"></div>
+        </div>
+
+        <div class="field">
+          <div class="field-top">
+            <label for="rateInput" class="label">借款利率</label>
+            <div class="seg">
+              <button type="button" data-rate-type="annual" aria-pressed="true">年化 %</button>
+              <button type="button" data-rate-type="monthly" aria-pressed="false">月息 %</button>
+              <button type="button" data-rate-type="daily" aria-pressed="false">日息 ‱</button>
+            </div>
+          </div>
+          <div class="input-wrap">
+            <input id="rateInput" class="has-unit" type="number" min="0" step="0.01" value="4.8" />
+            <span id="rateUnitLabel" class="unit-tag">% / 年</span>
+          </div>
+          <div id="rateConversion" class="text-muted tabular" style="font-size:12px;">月利率 0.400% · 日利率 1.315‱</div>
+        </div>
+
+        <details>
+          <summary>更多设置（按日计息模式、首期还款日、首期折扣、手续费）</summary>
+          <div class="adv-grid">
+            <div class="field">
+              <label for="calcEngineSelect" class="label">分期计息模式</label>
+              <select id="calcEngineSelect">
+                <option value="standard" selected>标准按月计息（银行通用）</option>
+                <option value="actual_daily">全周期按日计息（借呗/微粒贷模式）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="firstDiscountInput" class="label">首期利息折扣（10=原价，0=免息）</label>
+              <div class="input-wrap">
+                <input id="firstDiscountInput" class="has-unit" type="number" min="0" max="10" step="0.1" value="10" />
+                <span class="unit-tag">折</span>
+              </div>
+            </div>
+          </div>
+          <div id="dailyEngineHint" class="hidden prepay-note" style="margin-top:10px;">
+            全周期按日模式：每期按实际自然天数（28/30/31天）× 日利率计息（按分向下截断）；等额本息维持标准月供，本金差额滚至末期一次结清（网贷常见配合 360 天基准）。
+          </div>
+          <div class="adv-grid">
+            <div class="field">
+              <label for="startDateInput" class="label">借款 / 起息日期</label>
+              <input id="startDateInput" type="date" />
+            </div>
+            <div class="field">
+              <label for="repayDayModeSelect" class="label">首期还款日规则</label>
+              <select id="repayDayModeSelect">
+                <option value="same_day" selected>按起息日对日顺延</option>
+                <option value="custom_first_date">自定义首期还款日</option>
+              </select>
+            </div>
+          </div>
+          <div id="fixedRepayDayWrap" class="hidden" style="margin-top:10px; padding:10px; border-radius:8px; border:1px solid var(--border-soft); background:var(--content);">
+            <div class="adv-grid" style="margin-top:0;">
+              <div class="field">
+                <label for="firstRepayDateInput" class="label">首期还款日期（后续按同日顺延）</label>
+                <input id="firstRepayDateInput" type="date" style="background:var(--card);" />
+              </div>
+              <div class="field">
+                <label for="firstPeriodModeSelect" class="label">首期计息方式</label>
+                <select id="firstPeriodModeSelect" style="background:var(--card);">
+                  <option value="actual_days" selected>按首期实际天数计息</option>
+                  <option value="full_month">按整月计息（仅改日期）</option>
+                </select>
+              </div>
+            </div>
+            <div class="quick-row" style="margin-top:8px;">
+              <button type="button" data-quick-first="1:1" class="quick-btn quick-first" style="background:var(--card);">次月1日</button>
+              <button type="button" data-quick-first="2:1" class="quick-btn quick-first" style="background:var(--card);">隔月1日</button>
+              <button type="button" data-quick-first="1:10" class="quick-btn quick-first" style="background:var(--card);">次月10日</button>
+              <button type="button" data-quick-first="1:15" class="quick-btn quick-first" style="background:var(--card);">次月15日</button>
+              <button type="button" data-quick-first="2:10" class="quick-btn quick-first" style="background:var(--card);">隔月10日</button>
+            </div>
+            <div id="firstRepayDayPreview" class="text-muted tabular" style="font-size:12px; margin-top:8px;"></div>
+          </div>
+          <div class="adv-grid">
+            <div class="field">
+              <label for="feeInput" class="label">一次性手续费（元）</label>
+              <input id="feeInput" type="number" min="0" step="any" value="0" />
+            </div>
+            <div class="field">
+              <label for="dayBasisSelect" class="label">年计息基准天数</label>
+              <select id="dayBasisSelect">
+                <option value="365" selected>365 天 / 年（通用）</option>
+                <option value="360">360 天 / 年（银行对公）</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
+              <label for="lumpModeSelect" class="label">到期还本付息方式</label>
+              <select id="lumpModeSelect">
+                <option value="simple" selected>单利计息</option>
+                <option value="compound">复利计息</option>
+              </select>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Right: Results & Tabs -->
+      <section class="stack" style="min-width:0;">
+        <div class="card stack">
+          <div class="hero-top">
+            <div>
+              <div id="heroLabel" class="label">每月应还（等额本息）</div>
+              <div id="heroAmount" class="hero-val">¥0.00</div>
+              <div id="heroSub" class="hero-sub"></div>
+            </div>
+            <div class="irr-box">
+              <div class="label">实际年化利率 (IRR)</div>
+              <div id="irrDisplay" class="irr-val">0.00%</div>
+              <div id="irrBadge" class="text-muted" style="font-size:12px;">名义年化 4.80%</div>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">借款本金</div>
+              <div id="kpiPrincipal" class="kpi-num">¥0.00</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">总支付利息</div>
+              <div id="kpiInterest" class="kpi-num text-warn">¥0.00</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">还款总额</div>
+              <div id="kpiTotal" class="kpi-num">¥0.00</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">利息占比</div>
+              <div id="kpiRatio" class="kpi-num">0.0%</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="bar-legend">
+              <span><span class="dot" style="background:var(--chart-1);"></span>本金 <strong id="barPrincipalPct" class="tabular">100%</strong></span>
+              <span><span class="dot" style="background:var(--chart-2);"></span>利息<span id="barFeeTag"></span> <strong id="barInterestPct" class="tabular">0%</strong></span>
+            </div>
+            <div class="bar-track">
+              <div id="barPrincipal" class="bar-p" style="width:80%;"></div>
+              <div id="barInterest" class="bar-i" style="width:20%;"></div>
+            </div>
+          </div>
+
+          <div id="irrWarning" class="notice hidden"></div>
+        </div>
+
+        <div class="card card-flush">
+          <div class="tab-bar" role="tablist">
+            <button type="button" role="tab" data-tab="chart" aria-selected="true" class="tab-btn">趋势图表</button>
+            <button type="button" role="tab" data-tab="schedule" aria-selected="false" class="tab-btn">还款计划表</button>
+            <button type="button" role="tab" data-tab="compare" aria-selected="false" class="tab-btn">五种方案对比</button>
+            <button type="button" role="tab" data-tab="prepay" aria-selected="false" class="tab-btn">提前还款试算</button>
+          </div>
+
+          <div id="panel-chart" class="tab-panel stack">
+            <div class="field-top" style="flex-wrap:wrap;">
+              <div class="text-muted" style="font-size:12px; display:flex; gap:12px; flex-wrap:wrap;">
+                <span><span class="dot" style="background:var(--chart-1);"></span>每期本金</span>
+                <span><span class="dot" style="background:var(--chart-2);"></span>每期利息</span>
+                <span><span style="display:inline-block;width:12px;height:2px;background:var(--chart-3);vertical-align:middle;margin-right:5px;"></span>剩余本金</span>
+              </div>
+              <div id="chartGranularityWrap" class="seg">
+                <button type="button" data-granularity="auto" aria-pressed="true">自动</button>
+                <button type="button" data-granularity="period" aria-pressed="false">按期</button>
+                <button type="button" data-granularity="year" aria-pressed="false">按年</button>
+              </div>
+            </div>
+            <div id="chartContainer" style="width:100%; overflow-x:auto;"></div>
+            <div id="chartHoverInfo" class="text-muted tabular" style="font-size:12px; min-height:18px;">
+              提示：将鼠标悬停或点击柱体，可查看对应期次的本金、利息与剩余本金
+            </div>
+          </div>
+
+          <div id="panel-schedule" class="tab-panel stack hidden">
+            <div class="field-top">
+              <span id="scheduleMeta" class="text-muted" style="font-size:12px;">共 12 期</span>
+              <div class="seg">
+                <button type="button" data-table-mode="period" aria-pressed="true">按期明细</button>
+                <button type="button" data-table-mode="year" aria-pressed="false">按年汇总</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="left">期次</th>
+                    <th class="left">还款日期</th>
+                    <th>当期应还</th>
+                    <th>偿还本金</th>
+                    <th>偿还利息</th>
+                    <th>剩余本金</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="panel-compare" class="tab-panel stack hidden">
+            <p class="text-muted" style="margin:0; font-size:12px;">基于当前借款本金、期限与名义利率，横向对比 5 种还款方式的总利息与真实年化 IRR（点击任意一行可切换查看）。</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="left">还款方式</th>
+                    <th>首期/月供</th>
+                    <th>总利息</th>
+                    <th>较最省多付</th>
+                    <th>实际年化 IRR</th>
+                  </tr>
+                </thead>
+                <tbody id="compareBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="panel-prepay" class="tab-panel stack hidden">
+            <div id="prepayUnavailable" class="prepay-note hidden">
+              提前还款试算适用于按期还款的「等额本息」与「等额本金」模式（且期限大于 1 期）。请先切换到等额本息或等额本金。
+            </div>
+            <div id="prepayControls" class="stack">
+              <div class="prepay-grid">
+                <div class="field">
+                  <label for="prepayPeriodInput" class="label">第几期后提前还</label>
+                  <input id="prepayPeriodInput" type="number" min="1" step="1" value="6" />
+                </div>
+                <div class="field">
+                  <label for="prepayAmountInput" class="label">提前还本金（元）</label>
+                  <input id="prepayAmountInput" type="number" min="0" step="any" value="30000" />
+                </div>
+                <div class="field">
+                  <label for="prepayStrategySelect" class="label">还款调整方式</label>
+                  <select id="prepayStrategySelect">
+                    <option value="shorten" selected>月供不变，缩短期限（省息更多）</option>
+                    <option value="reduce">期限不变，减少月供</option>
+                  </select>
+                </div>
+              </div>
+              <div id="prepayResult" class="kpi-grid" style="border-top:none; padding-top:0;"></div>
+              <div id="prepayDetailText" class="prepay-note"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script>
+    (function () {
+      const METHODS = [
+        { id: 'equal_installment', name: '等额本息' },
+        { id: 'equal_principal', name: '等额本金' },
+        { id: 'interest_first', name: '先息后本' },
+        { id: 'lump_sum', name: '到期还本付息' },
+        { id: 'flat_rate', name: '等本等息' },
+      ];
+
+      const state = {
+        method: 'equal_installment',
+        amountUnit: 'wan',
+        principalYuan: 100000,
+        termUnit: 'month',
+        termValue: 12,
+        rateType: 'annual',
+        rateValue: 4.8,
+        feeYuan: 0,
+        dayBasis: 365,
+        lumpMode: 'simple',
+        startDate: todayStr(),
+        repayDayMode: 'same_day',
+        firstRepayDate: '',
+        firstPeriodMode: 'actual_days',
+        calcEngine: 'standard',
+        firstDiscount: 10,
+        activeTab: 'chart',
+        chartGranularity: 'auto',
+        tableMode: 'period',
+        prepayPeriod: 6,
+        prepayAmount: 30000,
+        prepayStrategy: 'shorten',
+      };
+
+      let lastResult = null;
+
+      function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function addMonths(dateStr, months) {
+        const p = (dateStr || todayStr()).split('-').map(Number);
+        const d = new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+        const origDay = d.getDate();
+        const res = new Date(d.getFullYear(), d.getMonth() + months, 1);
+        const lastDay = new Date(res.getFullYear(), res.getMonth() + 1, 0).getDate();
+        res.setDate(Math.min(origDay, lastDay));
+        return `${res.getFullYear()}-${String(res.getMonth() + 1).padStart(2, '0')}-${String(res.getDate()).padStart(2, '0')}`;
+      }
+
+      function addMonthsFixedDay(dateStr, months, fixedDay) {
+        const p = (dateStr || todayStr()).split('-').map(Number);
+        const res = new Date(p[0] || new Date().getFullYear(), ((p[1] || 1) - 1) + months, 1);
+        const lastDay = new Date(res.getFullYear(), res.getMonth() + 1, 0).getDate();
+        res.setDate(Math.min(Math.max(1, fixedDay), lastDay));
+        return `${res.getFullYear()}-${String(res.getMonth() + 1).padStart(2, '0')}-${String(res.getDate()).padStart(2, '0')}`;
+      }
+
+      function daysBetween(startStr, endStr) {
+        const p1 = (startStr || todayStr()).split('-').map(Number);
+        const p2 = (endStr || todayStr()).split('-').map(Number);
+        return Math.max(0, Math.round((Date.UTC(p2[0], (p2[1] || 1) - 1, p2[2] || 1) - Date.UTC(p1[0], (p1[1] || 1) - 1, p1[2] || 1)) / 86400000));
+      }
+
+      function getDayOfDate(dateStr) {
+        const p = (dateStr || todayStr()).split('-').map(Number);
+        return Math.min(31, Math.max(1, p[2] || 1));
+      }
+
+      function getDueDate(startDate, periodIndex, repayOpt) {
+        if (repayOpt && repayOpt.repayDayMode === 'custom_first_date' && repayOpt.firstRepayDate) {
+          return addMonthsFixedDay(repayOpt.firstRepayDate, periodIndex - 1, getDayOfDate(repayOpt.firstRepayDate));
+        }
+        return addMonths(startDate, periodIndex);
+      }
+
+      function addDays(dateStr, days) {
+        const p = (dateStr || todayStr()).split('-').map(Number);
+        const d = new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+        d.setDate(d.getDate() + days);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+      function floor2(n) { return Math.floor((n + 1e-9) * 100) / 100; }
+      function fmtMoney(n) {
+        if (!isFinite(n)) return '¥0.00';
+        return '¥' + Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      function fmtShortMoney(n) {
+        if (Math.abs(n) >= 1e8) return (n / 1e8).toFixed(2) + '亿';
+        if (Math.abs(n) >= 1e4) return (n / 1e4).toFixed(1) + '万';
+        return Math.round(n).toLocaleString('zh-CN');
+      }
+      function fmtPct(n, digits = 2) {
+        if (!isFinite(n)) return '0.00%';
+        return (n * 100).toFixed(digits) + '%';
+      }
+
+      function getRates() {
+        const basis = state.dayBasis;
+        const v = Math.max(0, Number(state.rateValue) || 0);
+        let annual, monthly, daily;
+        if (state.rateType === 'annual') {
+          annual = v / 100; monthly = annual / 12; daily = annual / basis;
+        } else if (state.rateType === 'monthly') {
+          monthly = v / 100; annual = monthly * 12; daily = annual / basis;
+        } else {
+          daily = v / 10000; annual = daily * basis; monthly = annual / 12;
+        }
+        return { annual, monthly, daily };
+      }
+
+      function getTermInfo() {
+        const raw = Math.max(1, Math.round(Number(state.termValue) || 1));
+        if (state.termUnit === 'year') return { months: raw * 12, days: raw * state.dayBasis, isDayMode: false, raw };
+        if (state.termUnit === 'month') return { months: raw, days: Math.round(raw * (state.dayBasis / 12)), isDayMode: false, raw };
+        return { months: Math.max(1, Math.round(raw / 30)), days: raw, isDayMode: true, raw };
+      }
+
+      function computeAnnualIRR(netLoan, cashflows, isLumpDay, daysCount, dayBasis, monthOffsets) {
+        if (netLoan <= 0) return 0;
+        const totalOut = cashflows.reduce((s, x) => s + x, 0);
+        if (totalOut <= netLoan + 1e-9) return 0;
+        if (isLumpDay) return ((totalOut - netLoan) / netLoan) * (dayBasis / Math.max(1, daysCount));
+        if (cashflows.length === 1) {
+          const t = monthOffsets && monthOffsets[0] > 0 ? monthOffsets[0] : 1;
+          return ((cashflows[0] - netLoan) / netLoan) * (12 / t);
+        }
+
+        const npv = (r) => {
+          let sum = -netLoan, f = 1 + r;
+          if (monthOffsets && monthOffsets.length === cashflows.length) {
+            for (let i = 0; i < cashflows.length; i++) sum += cashflows[i] / Math.pow(f, monthOffsets[i]);
+          } else {
+            let denom = 1;
+            for (let i = 0; i < cashflows.length; i++) { denom *= f; sum += cashflows[i] / denom; }
+          }
+          return sum;
+        };
+        let lo = 0, hi = 2.0;
+        while (npv(hi) > 0 && hi < 50) hi *= 2;
+        if (npv(hi) > 0) return hi * 12;
+        for (let iter = 0; iter < 80; iter++) {
+          const mid = (lo + hi) / 2, val = npv(mid);
+          if (Math.abs(val) < 1e-8) { lo = hi = mid; break; }
+          if (val > 0) lo = mid; else hi = mid;
+        }
+        return ((lo + hi) / 2) * 12;
+      }
+
+      function computeXIRR(netLoan, cashflows, dayOffsets) {
+        if (netLoan <= 0 || !cashflows.length) return 0;
+        const totalOut = cashflows.reduce((s, x) => s + x, 0);
+        if (totalOut <= netLoan + 1e-9) return 0;
+        const npv = (r) => {
+          let sum = -netLoan, f = 1 + r;
+          for (let i = 0; i < cashflows.length; i++) sum += cashflows[i] / Math.pow(f, Math.max(1, dayOffsets[i]) / 365);
+          return sum;
+        };
+        let lo = 0, hi = 3.0;
+        while (npv(hi) > 0 && hi < 100) hi *= 2;
+        if (npv(hi) > 0) return hi;
+        for (let iter = 0; iter < 90; iter++) {
+          const mid = (lo + hi) / 2, val = npv(mid);
+          if (Math.abs(val) < 1e-8) { lo = hi = mid; break; }
+          if (val > 0) lo = mid; else hi = mid;
+        }
+        return (lo + hi) / 2;
+      }
+
+      function calculateLoan(method, principal, termInfo, rates, feeYuan, startDate, dayBasis, lumpMode, repayOpt) {
+        const P = Math.max(0, Number(principal) || 0);
+        const fee = Math.max(0, Number(feeYuan) || 0);
+        const rM = rates.monthly, rD = rates.daily, n = termInfo.months;
+        const schedule = [];
+        const useFixedDay = Boolean(repayOpt && repayOpt.repayDayMode === 'custom_first_date' && repayOpt.firstRepayDate);
+        const isActualDailyEngine = Boolean(repayOpt && repayOpt.calcEngine === 'actual_daily');
+        const useActualFirstDays = isActualDailyEngine || (useFixedDay && repayOpt.firstPeriodMode === 'actual_days');
+        const firstDiscountFactor = Math.min(1, Math.max(0, (repayOpt && isFinite(repayOpt.firstDiscount) ? repayOpt.firstDiscount : 10) / 10));
+        const firstDueDate = getDueDate(startDate, 1, repayOpt);
+        const firstPeriodDays = daysBetween(startDate, firstDueDate);
+        const recurringDay = getDayOfDate(firstDueDate);
+
+        if (P === 0) {
+          return { method, principal: 0, fee, totalInterest: 0, totalPayment: fee, firstPayment: 0, regularPayment: 0, lastPayment: 0, monthlyDecrease: 0, irrAnnual: 0, xirrAnnual: 0, schedule: [], isLumpDay: false, lumpActualDays: 0, periods: 0, firstPeriodDays, useFixedDay, useActualFirstDays, isActualDailyEngine, recurringDay };
+        }
+        let remaining = P, totalInterest = 0, firstPayment = 0, regularPayment = 0, monthlyDecrease = 0, isLumpDay = false, lumpActualDays = termInfo.days;
+
+        if (method === 'lump_sum') {
+          let interest = 0, dueDate = '';
+          if (termInfo.isDayMode) {
+            isLumpDay = true; lumpActualDays = termInfo.days;
+            interest = lumpMode === 'compound' ? P * (Math.pow(1 + rD, termInfo.days) - 1) : P * rD * termInfo.days;
+            dueDate = addDays(startDate, termInfo.days);
+          } else {
+            dueDate = getDueDate(startDate, n, repayOpt);
+            if (useActualFirstDays) {
+              isLumpDay = true; lumpActualDays = daysBetween(startDate, dueDate);
+              interest = lumpMode === 'compound' ? P * (Math.pow(1 + rD, lumpActualDays) - 1) : P * rD * lumpActualDays;
+            } else {
+              interest = lumpMode === 'compound' ? P * (Math.pow(1 + rM, n) - 1) : P * rM * n;
+            }
+          }
+          interest = isActualDailyEngine ? floor2(interest * firstDiscountFactor) : round2(interest * firstDiscountFactor);
+          totalInterest = interest; firstPayment = round2(P + interest); regularPayment = firstPayment;
+          schedule.push({ period: 1, date: dueDate, days: isLumpDay ? lumpActualDays : daysBetween(startDate, dueDate), payment: firstPayment, principal: round2(P), interest, remaining: 0 });
+        } else if (method === 'equal_installment') {
+          const pmt = rM === 0 ? P / n : (P * rM * Math.pow(1 + rM, n)) / (Math.pow(1 + rM, n) - 1);
+          const fixedPmt = isActualDailyEngine ? floor2(pmt) : round2(pmt);
+          regularPayment = fixedPmt;
+          let prevDate = startDate;
+          for (let i = 1; i <= n; i++) {
+            const dueDate = getDueDate(startDate, i, repayOpt);
+            const pDays = daysBetween(prevDate, dueDate);
+            let prin, interest;
+            if (isActualDailyEngine) {
+              const rawInt = floor2(remaining * rD * pDays);
+              prin = i === n ? round2(remaining) : round2(Math.min(remaining, Math.max(0, fixedPmt - rawInt)));
+              interest = i === 1 ? floor2(rawInt * firstDiscountFactor) : rawInt;
+            } else {
+              const stdInt = round2(remaining * rM);
+              const rawInt = (i === 1 && useActualFirstDays) ? round2(remaining * rD * firstPeriodDays) : stdInt;
+              interest = i === 1 ? round2(rawInt * firstDiscountFactor) : rawInt;
+              prin = i === n ? round2(remaining) : round2(fixedPmt - stdInt);
+              if (prin > remaining) prin = round2(remaining);
+            }
+            const payment = round2(prin + interest);
+            remaining = round2(Math.max(0, remaining - prin));
+            totalInterest = round2(totalInterest + interest);
+            schedule.push({ period: i, date: dueDate, days: pDays, payment, principal: prin, interest, remaining });
+            prevDate = dueDate;
+          }
+          firstPayment = schedule[0].payment;
+        } else if (method === 'equal_principal') {
+          const basePrin = round2(P / n);
+          monthlyDecrease = round2(basePrin * rM);
+          let prevDate = startDate;
+          for (let i = 1; i <= n; i++) {
+            const dueDate = getDueDate(startDate, i, repayOpt);
+            const pDays = daysBetween(prevDate, dueDate);
+            const rawInt = isActualDailyEngine ? floor2(remaining * rD * pDays) : ((i === 1 && useActualFirstDays) ? round2(remaining * rD * firstPeriodDays) : round2(remaining * rM));
+            const interest = i === 1 ? (isActualDailyEngine ? floor2(rawInt * firstDiscountFactor) : round2(rawInt * firstDiscountFactor)) : rawInt;
+            const prin = i === n ? round2(remaining) : basePrin;
+            const payment = round2(prin + interest);
+            remaining = round2(Math.max(0, remaining - prin));
+            totalInterest = round2(totalInterest + interest);
+            schedule.push({ period: i, date: dueDate, days: pDays, payment, principal: prin, interest, remaining });
+            prevDate = dueDate;
+          }
+          firstPayment = schedule[0].payment;
+          regularPayment = schedule[1] ? schedule[1].payment : firstPayment;
+        } else if (method === 'interest_first') {
+          const monthlyInt = round2(P * rM);
+          regularPayment = monthlyInt;
+          let prevDate = startDate;
+          for (let i = 1; i <= n; i++) {
+            const dueDate = getDueDate(startDate, i, repayOpt);
+            const pDays = daysBetween(prevDate, dueDate);
+            const prin = i === n ? round2(P) : 0;
+            const rawInt = isActualDailyEngine ? floor2(P * rD * pDays) : ((i === 1 && useActualFirstDays) ? round2(P * rD * firstPeriodDays) : monthlyInt);
+            const interest = i === 1 ? (isActualDailyEngine ? floor2(rawInt * firstDiscountFactor) : round2(rawInt * firstDiscountFactor)) : rawInt;
+            const payment = round2(prin + interest);
+            remaining = i === n ? 0 : round2(P);
+            totalInterest = round2(totalInterest + interest);
+            schedule.push({ period: i, date: dueDate, days: pDays, payment, principal: prin, interest, remaining });
+            prevDate = dueDate;
+          }
+          firstPayment = schedule[0].payment;
+          if (isActualDailyEngine && schedule[1]) regularPayment = schedule[1].interest;
+        } else if (method === 'flat_rate') {
+          const basePrin = round2(P / n);
+          const flatInt = round2(P * rM);
+          regularPayment = round2(basePrin + flatInt);
+          let prevDate = startDate;
+          for (let i = 1; i <= n; i++) {
+            const dueDate = getDueDate(startDate, i, repayOpt);
+            const pDays = daysBetween(prevDate, dueDate);
+            const prin = i === n ? round2(remaining) : basePrin;
+            const rawInt = isActualDailyEngine ? floor2(P * rD * pDays) : ((i === 1 && useActualFirstDays) ? round2(P * rD * firstPeriodDays) : flatInt);
+            const interest = i === 1 ? (isActualDailyEngine ? floor2(rawInt * firstDiscountFactor) : round2(rawInt * firstDiscountFactor)) : rawInt;
+            const payment = round2(prin + interest);
+            remaining = round2(Math.max(0, remaining - prin));
+            totalInterest = round2(totalInterest + interest);
+            schedule.push({ period: i, date: dueDate, days: pDays, payment, principal: prin, interest, remaining });
+            prevDate = dueDate;
+          }
+          firstPayment = schedule[0].payment;
+        }
+
+        const totalPayment = round2(P + totalInterest + fee);
+        const netLoan = Math.max(0.01, P - fee);
+        const cashflows = schedule.map((s) => s.payment);
+        const dayOffsets = schedule.map((s) => Math.max(1, daysBetween(startDate, s.date)));
+        let monthOffsets = null;
+        if (method !== 'lump_sum') {
+          if (isActualDailyEngine) monthOffsets = dayOffsets.map((d) => d / (dayBasis / 12));
+          else if (useFixedDay) {
+            const firstFrac = firstPeriodDays / (dayBasis / 12);
+            monthOffsets = schedule.map((_, idx) => firstFrac + idx);
+          }
+        }
+        let finalIrr = computeAnnualIRR(netLoan, cashflows, isLumpDay, isLumpDay ? lumpActualDays : Math.round(n * (dayBasis / 12)), dayBasis, monthOffsets);
+        if (method === 'lump_sum' && !isLumpDay) {
+          const totalOut = cashflows[0] || 0;
+          if (totalOut > netLoan) {
+            const effMonths = useFixedDay ? (daysBetween(startDate, schedule[0].date) / (dayBasis / 12)) : n;
+            finalIrr = lumpMode === 'compound'
+              ? (Math.pow(totalOut / netLoan, 1 / Math.max(0.01, effMonths)) - 1) * 12
+              : ((totalOut - netLoan) / netLoan) * (12 / Math.max(0.01, effMonths));
+          } else finalIrr = 0;
+        }
+        const xirrAnnual = computeXIRR(netLoan, cashflows, dayOffsets);
+        return {
+          method, principal: round2(P), fee: round2(fee), totalInterest: round2(totalInterest),
+          totalPayment, firstPayment, regularPayment, lastPayment: schedule[schedule.length - 1].payment,
+          monthlyDecrease, irrAnnual: finalIrr, xirrAnnual, schedule, isLumpDay, lumpActualDays, periods: schedule.length,
+          firstPeriodDays, useFixedDay, useActualFirstDays, isActualDailyEngine, recurringDay
+        };
+      }
+
+      function aggregateByYear(schedule) {
+        const groups = [];
+        for (let i = 0; i < schedule.length; i += 12) {
+          const slice = schedule.slice(i, i + 12);
+          const y = Math.floor(i / 12) + 1;
+          groups.push({
+            label: `第 ${y} 年`,
+            date: slice.length > 1 ? `${slice[0].date.slice(0, 7)} ~ ${slice[slice.length - 1].date.slice(0, 7)}` : slice[0].date,
+            payment: round2(slice.reduce((s, r) => s + r.payment, 0)),
+            principal: round2(slice.reduce((s, r) => s + r.principal, 0)),
+            interest: round2(slice.reduce((s, r) => s + r.interest, 0)),
+            remaining: slice[slice.length - 1].remaining,
+          });
+        }
+        return groups;
+      }
+
+      function renderChart(result) {
+        const container = document.getElementById('chartContainer');
+        const hoverInfo = document.getElementById('chartHoverInfo');
+        const granWrap = document.getElementById('chartGranularityWrap');
+        if (!result.schedule.length) {
+          container.innerHTML = '<div class="text-muted" style="padding:36px 0;text-align:center;font-size:12px;">请输入有效借款金额</div>';
+          return;
+        }
+        const canByYear = result.schedule.length > 12;
+        granWrap.classList.toggle('hidden', !canByYear);
+        const useYear = (state.chartGranularity === 'year' && canByYear) || (state.chartGranularity === 'auto' && result.schedule.length > 36);
+        const data = useYear ? aggregateByYear(result.schedule) : result.schedule.map((r) => ({ ...r, label: `第 ${r.period} 期` }));
+
+        const maxBar = Math.max(...data.map((d) => d.payment), 1);
+        const maxRem = Math.max(result.principal, 1);
+        const barCount = data.length;
+        const minWidth = Math.max(520, barCount * 22);
+        const width = barCount > 24 ? minWidth : 560;
+        const height = 240;
+        const pad = { top: 18, right: 56, bottom: 32, left: 56 };
+        const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
+        const slotW = plotW / barCount, barW = Math.max(4, Math.min(28, slotW * 0.62));
+
+        let gridSvg = '';
+        for (let i = 0; i <= 4; i++) {
+          const frac = i / 4, y = pad.top + plotH * (1 - frac);
+          gridSvg += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="var(--border-soft)" stroke-dasharray="${i === 0 ? '' : '3,3'}" />`;
+          gridSvg += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${fmtShortMoney(maxBar * frac)}</text>`;
+          gridSvg += `<text x="${width - pad.right + 8}" y="${y + 4}" text-anchor="start" font-size="12" fill="var(--muted)">${fmtShortMoney(maxRem * frac)}</text>`;
+        }
+
+        let barsSvg = '';
+        const pts = [];
+        const step = Math.max(1, Math.ceil(barCount / 8));
+        data.forEach((d, idx) => {
+          const cx = pad.left + idx * slotW + slotW / 2, x = cx - barW / 2;
+          const prinH = (d.principal / maxBar) * plotH, intH = (d.interest / maxBar) * plotH;
+          const yPrin = pad.top + plotH - prinH, yInt = yPrin - intH;
+          pts.push(`${cx.toFixed(1)},${(pad.top + plotH - (d.remaining / maxRem) * plotH).toFixed(1)}`);
+          barsSvg += `<g class="chart-bar-group" data-idx="${idx}" style="cursor:pointer;">`;
+          barsSvg += `<rect x="${(pad.left + idx * slotW).toFixed(1)}" y="${pad.top}" width="${slotW.toFixed(1)}" height="${plotH}" fill="transparent" />`;
+          if (prinH > 0) barsSvg += `<rect x="${x.toFixed(1)}" y="${yPrin.toFixed(1)}" width="${barW.toFixed(1)}" height="${prinH.toFixed(1)}" rx="2" fill="var(--chart-1)" opacity="0.9" />`;
+          if (intH > 0) barsSvg += `<rect x="${x.toFixed(1)}" y="${yInt.toFixed(1)}" width="${barW.toFixed(1)}" height="${intH.toFixed(1)}" rx="2" fill="var(--chart-2)" opacity="0.9" />`;
+          barsSvg += `</g>`;
+          if (idx % step === 0 || idx === barCount - 1) {
+            barsSvg += `<text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="12" fill="var(--muted)">${useYear ? (idx + 1) + '年' : (idx + 1) + '期'}</text>`;
+          }
+        });
+        const lineSvg = pts.length > 1 ? `<polyline fill="none" stroke="var(--chart-3)" stroke-width="2" points="${pts.join(' ')}" pointer-events="none" />` : '';
+        container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;min-width:${barCount > 24 ? minWidth + 'px' : '100%'}">${gridSvg}${barsSvg}${lineSvg}</svg>`;
+        container.querySelectorAll('.chart-bar-group').forEach((g) => {
+          const show = () => {
+            const d = data[Number(g.dataset.idx)];
+            hoverInfo.textContent = `${d.label}（${d.date}）：应还 ${fmtMoney(d.payment)} ｜ 本金 ${fmtMoney(d.principal)} ｜ 利息 ${fmtMoney(d.interest)} ｜ 剩余本金 ${fmtMoney(d.remaining)}`;
+          };
+          g.addEventListener('mouseenter', show);
+          g.addEventListener('click', show);
+        });
+      }
+
+      function renderSchedule(result) {
+        const tbody = document.getElementById('scheduleBody');
+        const meta = document.getElementById('scheduleMeta');
+        if (!result.schedule.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;" class="text-muted">暂无数据</td></tr>';
+          meta.textContent = '共 0 期';
+          return;
+        }
+        const rows = state.tableMode === 'year' && result.schedule.length > 1
+          ? aggregateByYear(result.schedule)
+          : result.schedule.map((r) => ({ ...r, label: `第 ${r.period} 期` }));
+        meta.textContent = state.tableMode === 'year' && result.schedule.length > 1
+          ? `按年汇总：共 ${rows.length} 年（${result.schedule.length} 期）`
+          : `按期明细：共 ${result.schedule.length} 期`;
+        const showDaysTag = result.isActualDailyEngine || result.useFixedDay;
+        tbody.innerHTML = rows.map((r) => `
+          <tr>
+            <td class="left" style="font-weight:500;">${r.label}</td>
+            <td class="left text-muted">${r.date}${showDaysTag && r.days ? ` <span style="opacity:0.75;">(${r.days}天)</span>` : ''}</td>
+            <td style="font-weight:500;">${fmtMoney(r.payment)}</td>
+            <td>${fmtMoney(r.principal)}</td>
+            <td class="text-warn">${fmtMoney(r.interest)}</td>
+            <td class="text-muted">${fmtMoney(r.remaining)}</td>
+          </tr>
+        `).join('');
+      }
+
+      function getRepayOpt() {
+        return { repayDayMode: state.repayDayMode, firstRepayDate: state.firstRepayDate, firstPeriodMode: state.firstPeriodMode, calcEngine: state.calcEngine, firstDiscount: state.firstDiscount };
+      }
+
+      function renderCompare(termInfo, rates) {
+        const tbody = document.getElementById('compareBody');
+        const repayOpt = getRepayOpt();
+        const results = METHODS.map((m) => ({
+          meta: m,
+          res: calculateLoan(m.id, state.principalYuan, termInfo, rates, state.feeYuan, state.startDate, state.dayBasis, state.lumpMode, repayOpt),
+        }));
+        const minInterest = Math.min(...results.map((r) => r.res.totalInterest));
+        tbody.innerHTML = results.map(({ meta, res }) => {
+          const active = meta.id === state.method;
+          const diff = round2(res.totalInterest - minInterest);
+          const isBest = diff <= 0.01;
+          const firstCol = meta.id === 'lump_sum' ? `${fmtMoney(res.firstPayment)}（到期）`
+            : meta.id === 'equal_principal' ? `${fmtMoney(res.firstPayment)}（首月）` : fmtMoney(res.firstPayment);
+          return `
+            <tr data-pick-method="${meta.id}" class="${active ? 'active-row' : ''}" style="cursor:pointer;">
+              <td class="left">${meta.name}${active ? '<span class="badge">当前</span>' : ''}</td>
+              <td>${firstCol}</td>
+              <td class="${isBest ? 'text-ok' : ''}" style="${isBest ? 'font-weight:600;' : ''}">${fmtMoney(res.totalInterest)}</td>
+              <td class="text-muted">${isBest ? '最省息' : '+' + fmtMoney(diff)}</td>
+              <td class="${res.irrAnnual > rates.annual + 0.005 ? 'text-warn' : ''}">${fmtPct(res.irrAnnual)}</td>
+            </tr>
+          `;
+        }).join('');
+        tbody.querySelectorAll('tr[data-pick-method]').forEach((tr) => {
+          tr.addEventListener('click', () => {
+            state.method = tr.dataset.pickMethod;
+            syncMethodPills();
+            updateAll();
+          });
+        });
+      }
+
+      function renderPrepay(result, rates) {
+        const unavailable = document.getElementById('prepayUnavailable');
+        const controls = document.getElementById('prepayControls');
+        const eligible = (state.method === 'equal_installment' || state.method === 'equal_principal') && result.schedule.length > 1;
+        unavailable.classList.toggle('hidden', eligible);
+        controls.classList.toggle('hidden', !eligible);
+        if (!eligible) return;
+
+        const maxPeriod = result.schedule.length - 1;
+        document.getElementById('prepayPeriodInput').max = String(maxPeriod);
+        const k = Math.min(Math.max(1, Math.round(Number(state.prepayPeriod) || 1)), maxPeriod);
+        state.prepayPeriod = k;
+        const rowAtK = result.schedule[k - 1];
+        const remBefore = rowAtK.remaining;
+        const paidIntBefore = round2(result.schedule.slice(0, k).reduce((s, r) => s + r.interest, 0));
+        const remOrigInt = round2(result.totalInterest - paidIntBefore);
+        const prepayAmt = Math.max(0, Number(state.prepayAmount) || 0);
+        const capped = Math.min(prepayAmt, remBefore);
+        const newRem = round2(remBefore - capped);
+        const remMonthsOrig = result.schedule.length - k;
+        const rM = rates.monthly;
+
+        let newInt = 0, newPeriods = 0, newMonthly = 0;
+        if (newRem > 0.01) {
+          if (state.prepayStrategy === 'reduce') {
+            const sub = calculateLoan(state.method, newRem, { months: remMonthsOrig, days: remMonthsOrig * 30, isDayMode: false }, rates, 0, rowAtK.date, state.dayBasis, state.lumpMode);
+            newInt = sub.totalInterest; newPeriods = remMonthsOrig; newMonthly = sub.firstPayment;
+          } else if (state.method === 'equal_installment') {
+            const origPmt = result.regularPayment || result.firstPayment;
+            let rem = newRem, guard = 0;
+            while (rem > 0.01 && guard < remMonthsOrig) {
+              guard++;
+              const intCur = round2(rem * rM);
+              let prinCur = round2(origPmt - intCur);
+              if (prinCur <= 0) prinCur = round2(rem / Math.max(1, remMonthsOrig - guard + 1));
+              if (prinCur > rem) prinCur = rem;
+              newInt = round2(newInt + intCur);
+              rem = round2(rem - prinCur);
+            }
+            newPeriods = guard; newMonthly = origPmt;
+          } else {
+            const origBase = round2(result.principal / result.schedule.length);
+            const needed = Math.max(1, Math.ceil(newRem / Math.max(0.01, origBase)));
+            const sub = calculateLoan('equal_principal', newRem, { months: Math.min(needed, remMonthsOrig), days: needed * 30, isDayMode: false }, rates, 0, rowAtK.date, state.dayBasis, state.lumpMode);
+            newInt = sub.totalInterest; newPeriods = sub.periods; newMonthly = sub.firstPayment;
+          }
+        }
+        const savedInt = round2(Math.max(0, remOrigInt - newInt));
+        const savedMonths = Math.max(0, remMonthsOrig - newPeriods);
+        document.getElementById('prepayResult').innerHTML = `
+          <div class="kpi-box"><div class="kpi-label">可节省利息</div><div class="kpi-num text-ok">${fmtMoney(savedInt)}</div></div>
+          <div class="kpi-box"><div class="kpi-label">提前还后剩余本金</div><div class="kpi-num">${fmtMoney(newRem)}</div></div>
+          <div class="kpi-box"><div class="kpi-label">调整后月供${state.method === 'equal_principal' ? '（首期）' : ''}</div><div class="kpi-num">${newPeriods === 0 ? '已结清' : fmtMoney(newMonthly)}</div></div>
+          <div class="kpi-box"><div class="kpi-label">缩短期限</div><div class="kpi-num">${savedMonths} 期</div></div>
+        `;
+        const note = capped < prepayAmt ? `（超出剩余本金 ${fmtMoney(remBefore)}，已按一次结清 ${fmtMoney(capped)} 计算）` : '';
+        document.getElementById('prepayDetailText').textContent = `在第 ${k} 期（${rowAtK.date}）还款后，原剩余本金为 ${fmtMoney(remBefore)}；提前归还 ${fmtMoney(capped)}${note}，后续利息将从 ${fmtMoney(remOrigInt)} 降至 ${fmtMoney(newInt)}，共节省利息 ${fmtMoney(savedInt)}，剩余还款期数变为 ${newPeriods} 期。`;
+      }
+
+      function updateAll() {
+        const rates = getRates(), termInfo = getTermInfo();
+        const parts = [];
+        if (state.rateType !== 'annual') parts.push(`年化 ${(rates.annual * 100).toFixed(2)}%`);
+        if (state.rateType !== 'monthly') parts.push(`月息 ${(rates.monthly * 100).toFixed(3)}%`);
+        if (state.rateType !== 'daily') parts.push(`日息 ${(rates.daily * 10000).toFixed(3)}‱`);
+        document.getElementById('rateConversion').textContent = parts.join(' · ');
+
+        const dayNotice = document.getElementById('dayTermNotice');
+        if (termInfo.isDayMode && state.method !== 'lump_sum') {
+          dayNotice.classList.remove('hidden');
+          dayNotice.textContent = `提示：当前为按天期限（${termInfo.days} 天），分期还款已折算为 ${termInfo.months} 期（按 30 天/期）；如需精确按日计息请选择「到期还本付息」。`;
+        } else dayNotice.classList.add('hidden');
+
+        const repayOpt = getRepayOpt();
+        document.getElementById('dailyEngineHint').classList.toggle('hidden', state.calcEngine !== 'actual_daily');
+        document.getElementById('fixedRepayDayWrap').classList.toggle('hidden', state.repayDayMode !== 'custom_first_date');
+        if (state.repayDayMode === 'custom_first_date') {
+          const previewEl = document.getElementById('firstRepayDayPreview');
+          const pd = getDueDate(state.startDate, 1, repayOpt);
+          const sd = getDueDate(state.startDate, 2, repayOpt);
+          const dayNum = getDayOfDate(pd);
+          if (pd <= state.startDate) {
+            previewEl.className = 'text-warn tabular';
+            previewEl.textContent = `首期还款日（${pd}）需晚于起息日（${state.startDate}），请重新选择`;
+          } else {
+            previewEl.className = 'text-muted tabular';
+            previewEl.textContent = `首期 ${pd}（距起息日 ${daysBetween(state.startDate, pd)} 天）→ 第 2 期 ${sd}，后续每月 ${dayNum} 日`;
+          }
+        }
+
+        const result = calculateLoan(state.method, state.principalYuan, termInfo, rates, state.feeYuan, state.startDate, state.dayBasis, state.lumpMode, repayOpt);
+        lastResult = { result, rates, termInfo };
+
+        const mName = METHODS.find((m) => m.id === state.method).name;
+        const heroLabel = document.getElementById('heroLabel');
+        const heroAmount = document.getElementById('heroAmount');
+        const heroSub = document.getElementById('heroSub');
+        const hasIrregularFirst = result.periods > 1 && Math.abs(result.firstPayment - result.regularPayment) >= 0.01;
+        const hasIrregularLast = result.periods > 2 && Math.abs(result.lastPayment - result.regularPayment) >= 1;
+        const lastNote = hasIrregularLast ? ` · 末期 ${fmtMoney(result.lastPayment)}` : '';
+        if (state.method === 'equal_installment' || state.method === 'flat_rate') {
+          if (hasIrregularFirst || hasIrregularLast) {
+            heroLabel.textContent = `首期应还（${mName} · ${result.firstPeriodDays}天${state.firstDiscount < 10 ? ` · ${state.firstDiscount}折` : ''}）`;
+            heroAmount.textContent = fmtMoney(result.firstPayment);
+            heroSub.textContent = `${hasIrregularLast ? `第 2~${result.periods - 1} 期` : '第 2 期起'}固定 ${fmtMoney(result.regularPayment)}${lastNote} · 共 ${result.periods} 期`;
+          } else {
+            heroLabel.textContent = `每月应还（${mName}）`;
+            heroAmount.textContent = fmtMoney(result.firstPayment);
+            heroSub.textContent = `共 ${result.periods} 期 · 每期固定还款${result.useFixedDay ? `（首期 ${result.schedule[0]?.date}，后续每月 ${result.recurringDay} 日）` : ''}`;
+          }
+        } else if (state.method === 'equal_principal') {
+          heroLabel.textContent = result.useActualFirstDays ? `首期应还（等额本金 · ${result.firstPeriodDays}天）` : '首月应还（等额本金）';
+          heroAmount.textContent = fmtMoney(result.firstPayment);
+          heroSub.textContent = result.useActualFirstDays && result.periods > 1
+            ? `第 2 期 ${fmtMoney(result.regularPayment)} · 末期 ${fmtMoney(result.lastPayment)}`
+            : `每月递减约 ${fmtMoney(result.monthlyDecrease)} · 末月 ${fmtMoney(result.lastPayment)}`;
+        } else if (state.method === 'interest_first') {
+          heroLabel.textContent = result.useActualFirstDays ? `首期付息（先息后本 · ${result.firstPeriodDays}天）` : '每期付息（先息后本）';
+          heroAmount.textContent = fmtMoney(result.firstPayment);
+          heroSub.textContent = result.useActualFirstDays && result.periods > 1
+            ? `第 2~${result.periods - 1} 期约 ${fmtMoney(result.regularPayment)} · 末期应还 ${fmtMoney(result.lastPayment)}`
+            : `前 ${Math.max(0, result.periods - 1)} 期仅还利息 · 末期应还 ${fmtMoney(result.lastPayment)}`;
+        } else {
+          heroLabel.textContent = '到期一次应还（本金 + 利息）';
+          heroAmount.textContent = fmtMoney(result.firstPayment);
+          heroSub.textContent = `期限 ${result.isLumpDay ? result.lumpActualDays + ' 天' : termInfo.months + ' 个月'} · ${state.lumpMode === 'compound' ? '复利' : '单利'}计息 · 到期日 ${result.schedule[0]?.date || '-'}`;
+        }
+
+        document.getElementById('irrDisplay').textContent = fmtPct(result.irrAnnual);
+        const irrBadge = document.getElementById('irrBadge');
+        const irrWarn = document.getElementById('irrWarning');
+        if (result.irrAnnual - rates.annual > 0.005) {
+          irrBadge.textContent = `复利 XIRR ${fmtPct(result.xirrAnnual)} · 高于名义 ${fmtPct(rates.annual)}`;
+          irrBadge.className = 'text-warn';
+          irrWarn.classList.remove('hidden');
+          const reason = state.method === 'flat_rate' && state.feeYuan > 0 ? '「等本等息」叠加一次性手续费'
+            : state.method === 'flat_rate' ? '「等本等息」始终按初始全额本金计息，实际占用资金逐月减少'
+            : '一次性手续费或首期整月扣息推高了实际成本';
+          irrWarn.textContent = `注意：${reason}，导致真实年化利率 (IRR) 达到 ${fmtPct(result.irrAnnual)}（复利 XIRR ${fmtPct(result.xirrAnnual)}），高于名义年化 ${fmtPct(rates.annual)}。`;
+        } else {
+          irrBadge.textContent = `复利 XIRR ${fmtPct(result.xirrAnnual)} · 名义 ${fmtPct(rates.annual)}`;
+          irrBadge.className = 'text-muted';
+          irrWarn.classList.add('hidden');
+        }
+
+        const cost = result.totalInterest + result.fee;
+        const costRatio = result.totalPayment > 0 ? cost / result.totalPayment : 0;
+        const prinRatio = result.totalPayment > 0 ? result.principal / result.totalPayment : 1;
+        document.getElementById('kpiPrincipal').textContent = fmtMoney(result.principal);
+        document.getElementById('kpiInterest').textContent = fmtMoney(cost);
+        document.getElementById('kpiTotal').textContent = fmtMoney(result.totalPayment);
+        document.getElementById('kpiRatio').textContent = fmtPct(costRatio, 1);
+        document.getElementById('barPrincipal').style.width = `${(prinRatio * 100).toFixed(2)}%`;
+        document.getElementById('barInterest').style.width = `${(costRatio * 100).toFixed(2)}%`;
+        document.getElementById('barPrincipalPct').textContent = fmtPct(prinRatio, 1);
+        document.getElementById('barInterestPct').textContent = fmtPct(costRatio, 1);
+        document.getElementById('barFeeTag').textContent = result.fee > 0 ? '+手续费' : '';
+
+        renderChart(result);
+        renderSchedule(result);
+        renderCompare(termInfo, rates);
+        renderPrepay(result, rates);
+      }
+
+      function syncMethodPills() {
+        document.querySelectorAll('#methodGroup .method-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.method === state.method)));
+      }
+      function syncSeg(sel, attr, val) {
+        document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === val)));
+      }
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg; t.classList.remove('hidden');
+        clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.add('hidden'), 2200);
+      }
+
+      document.querySelectorAll('#methodGroup .method-btn').forEach((b) => b.addEventListener('click', () => { state.method = b.dataset.method; syncMethodPills(); updateAll(); }));
+      const principalInput = document.getElementById('principalInput');
+      principalInput.addEventListener('input', () => {
+        const v = parseFloat(principalInput.value);
+        state.principalYuan = isNaN(v) ? 0 : (state.amountUnit === 'wan' ? v * 10000 : v);
+        updateAll();
+      });
+      document.querySelectorAll('[data-amount-unit]').forEach((b) => b.addEventListener('click', () => {
+        const next = b.dataset.amountUnit;
+        if (next === state.amountUnit) return;
+        state.amountUnit = next; syncSeg('[data-amount-unit]', 'amountUnit', next);
+        document.getElementById('principalUnitLabel').textContent = next === 'wan' ? '万元' : '元';
+        principalInput.value = next === 'wan' ? Number((state.principalYuan / 10000).toFixed(4)) : Math.round(state.principalYuan);
+        updateAll();
+      }));
+      document.querySelectorAll('.quick-amt').forEach((b) => b.addEventListener('click', () => {
+        state.principalYuan = Number(b.dataset.quickAmount);
+        principalInput.value = state.amountUnit === 'wan' ? Number((state.principalYuan / 10000).toFixed(4)) : state.principalYuan;
+        updateAll();
+      }));
+      const termInput = document.getElementById('termInput');
+      termInput.addEventListener('input', () => { state.termValue = Math.max(1, parseInt(termInput.value, 10) || 1); updateAll(); });
+      function setTermUnit(next) {
+        state.termUnit = next; syncSeg('[data-term-unit]', 'termUnit', next);
+        document.getElementById('termUnitLabel').textContent = { month: '个月', year: '年', day: '天' }[next];
+      }
+      document.querySelectorAll('[data-term-unit]').forEach((b) => b.addEventListener('click', () => {
+        const next = b.dataset.termUnit;
+        if (next === state.termUnit) return;
+        const prev = state.termUnit;
+        const months = prev === 'year' ? state.termValue * 12 : prev === 'day' ? Math.max(1, Math.round(state.termValue / 30)) : state.termValue;
+        state.termValue = next === 'year' ? Math.max(1, Math.round(months / 12)) : next === 'month' ? Math.max(1, months) : Math.max(1, months * 30);
+        setTermUnit(next); termInput.value = state.termValue; updateAll();
+      }));
+      document.querySelectorAll('.quick-term').forEach((b) => b.addEventListener('click', () => {
+        setTermUnit(b.dataset.quickUnit); state.termValue = Number(b.dataset.quickTerm); termInput.value = state.termValue; updateAll();
+      }));
+      const rateInput = document.getElementById('rateInput');
+      rateInput.addEventListener('input', () => { state.rateValue = Math.max(0, parseFloat(rateInput.value) || 0); updateAll(); });
+      document.querySelectorAll('[data-rate-type]').forEach((b) => b.addEventListener('click', () => {
+        const next = b.dataset.rateType;
+        if (next === state.rateType) return;
+        const cur = getRates(); state.rateType = next; syncSeg('[data-rate-type]', 'rateType', next);
+        if (next === 'annual') { state.rateValue = Number((cur.annual * 100).toFixed(4)); document.getElementById('rateUnitLabel').textContent = '% / 年'; }
+        else if (next === 'monthly') { state.rateValue = Number((cur.monthly * 100).toFixed(4)); document.getElementById('rateUnitLabel').textContent = '% / 月'; }
+        else { state.rateValue = Number((cur.daily * 10000).toFixed(4)); document.getElementById('rateUnitLabel').textContent = '‱ / 日'; }
+        rateInput.value = state.rateValue; updateAll();
+      }));
+      document.getElementById('feeInput').addEventListener('input', (e) => { state.feeYuan = Math.max(0, parseFloat(e.target.value) || 0); updateAll(); });
+      const startDateInput = document.getElementById('startDateInput');
+      startDateInput.value = state.startDate;
+      startDateInput.addEventListener('change', (e) => { state.startDate = e.target.value || todayStr(); updateAll(); });
+      const firstRepayDateInput = document.getElementById('firstRepayDateInput');
+      state.firstRepayDate = addMonthsFixedDay(state.startDate, 2, 1);
+      firstRepayDateInput.value = state.firstRepayDate;
+      document.getElementById('repayDayModeSelect').addEventListener('change', (e) => {
+        state.repayDayMode = e.target.value;
+        if (state.repayDayMode === 'custom_first_date' && (!state.firstRepayDate || state.firstRepayDate <= state.startDate)) {
+          state.firstRepayDate = addMonthsFixedDay(state.startDate, 1, 1);
+          if (state.firstRepayDate <= state.startDate) state.firstRepayDate = addMonthsFixedDay(state.startDate, 2, 1);
+          firstRepayDateInput.value = state.firstRepayDate;
+        }
+        updateAll();
+      });
+      firstRepayDateInput.addEventListener('change', (e) => { state.firstRepayDate = e.target.value || addMonthsFixedDay(state.startDate, 1, 1); updateAll(); });
+      document.querySelectorAll('.quick-first').forEach((b) => b.addEventListener('click', () => {
+        const [mo, dn] = b.dataset.quickFirst.split(':').map(Number);
+        state.firstRepayDate = addMonthsFixedDay(state.startDate, mo, dn);
+        firstRepayDateInput.value = state.firstRepayDate;
+        updateAll();
+      }));
+      document.getElementById('calcEngineSelect').addEventListener('change', (e) => { state.calcEngine = e.target.value; updateAll(); });
+      document.getElementById('firstDiscountInput').addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        state.firstDiscount = isNaN(v) ? 10 : Math.min(10, Math.max(0, v));
+        updateAll();
+      });
+      document.getElementById('firstPeriodModeSelect').addEventListener('change', (e) => { state.firstPeriodMode = e.target.value; updateAll(); });
+      document.getElementById('dayBasisSelect').addEventListener('change', (e) => { state.dayBasis = Number(e.target.value) || 365; updateAll(); });
+      document.getElementById('lumpModeSelect').addEventListener('change', (e) => { state.lumpMode = e.target.value; updateAll(); });
+      document.querySelectorAll('[role="tab"]').forEach((tab) => tab.addEventListener('click', () => {
+        const next = tab.dataset.tab; state.activeTab = next;
+        document.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === next)));
+        ['chart', 'schedule', 'compare', 'prepay'].forEach((id) => document.getElementById('panel-' + id).classList.toggle('hidden', id !== next));
+      }));
+      document.querySelectorAll('[data-granularity]').forEach((b) => b.addEventListener('click', () => {
+        state.chartGranularity = b.dataset.granularity; syncSeg('[data-granularity]', 'granularity', state.chartGranularity);
+        if (lastResult) renderChart(lastResult.result);
+      }));
+      document.querySelectorAll('[data-table-mode]').forEach((b) => b.addEventListener('click', () => {
+        state.tableMode = b.dataset.tableMode; syncSeg('[data-table-mode]', 'tableMode', state.tableMode);
+        if (lastResult) renderSchedule(lastResult.result);
+      }));
+      document.getElementById('prepayPeriodInput').addEventListener('input', (e) => { state.prepayPeriod = Math.max(1, parseInt(e.target.value, 10) || 1); if (lastResult) renderPrepay(lastResult.result, lastResult.rates); });
+      document.getElementById('prepayAmountInput').addEventListener('input', (e) => { state.prepayAmount = Math.max(0, parseFloat(e.target.value) || 0); if (lastResult) renderPrepay(lastResult.result, lastResult.rates); });
+      document.getElementById('prepayStrategySelect').addEventListener('change', (e) => { state.prepayStrategy = e.target.value; if (lastResult) renderPrepay(lastResult.result, lastResult.rates); });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        Object.assign(state, { method: 'equal_installment', amountUnit: 'wan', principalYuan: 100000, termUnit: 'month', termValue: 12, rateType: 'annual', rateValue: 4.8, feeYuan: 0, dayBasis: 365, lumpMode: 'simple', startDate: todayStr(), repayDayMode: 'same_day', firstRepayDate: addMonthsFixedDay(todayStr(), 2, 1), firstPeriodMode: 'actual_days', calcEngine: 'standard', firstDiscount: 10 });
+        syncMethodPills(); syncSeg('[data-amount-unit]', 'amountUnit', 'wan'); syncSeg('[data-term-unit]', 'termUnit', 'month'); syncSeg('[data-rate-type]', 'rateType', 'annual');
+        document.getElementById('principalUnitLabel').textContent = '万元'; document.getElementById('termUnitLabel').textContent = '个月'; document.getElementById('rateUnitLabel').textContent = '% / 年';
+        principalInput.value = '10'; termInput.value = '12'; rateInput.value = '4.8'; document.getElementById('feeInput').value = '0';
+        startDateInput.value = state.startDate; document.getElementById('repayDayModeSelect').value = 'same_day'; firstRepayDateInput.value = state.firstRepayDate; document.getElementById('firstPeriodModeSelect').value = 'actual_days'; document.getElementById('calcEngineSelect').value = 'standard'; document.getElementById('firstDiscountInput').value = '10'; document.getElementById('dayBasisSelect').value = '365'; document.getElementById('lumpModeSelect').value = 'simple';
+        updateAll(); showToast('已恢复默认参数');
+      });
+
+      document.getElementById('btnCopySummary').addEventListener('click', () => {
+        if (!lastResult) return;
+        const { result, rates, termInfo } = lastResult;
+        const mName = METHODS.find((m) => m.id === state.method).name;
+        const text = `【借款测算摘要】\n还款方式：${mName}\n借款本金：${fmtMoney(result.principal)}\n借款期限：${termInfo.isDayMode ? termInfo.days + '天' : termInfo.months + '期'}\n名义年化：${fmtPct(rates.annual)}（单利年化 IRR：${fmtPct(result.irrAnnual)} · 复利 XIRR：${fmtPct(result.xirrAnnual)}）\n首期应还：${fmtMoney(result.firstPayment)}${result.periods > 1 ? ` · 末期应还：${fmtMoney(result.lastPayment)}` : ''}\n总利息：${fmtMoney(result.totalInterest)}${result.fee > 0 ? `（含手续费 ${fmtMoney(result.fee)}）` : ''}\n还款总额：${fmtMoney(result.totalPayment)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast('测算摘要已复制')).catch(() => showToast('复制失败'));
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        if (!lastResult || !lastResult.result.schedule.length) return;
+        const lines = ['期次,还款日期,当期应还(元),偿还本金(元),偿还利息(元),剩余本金(元)', ...lastResult.result.schedule.map((r) => `${r.period},${r.date},${r.payment.toFixed(2)},${r.principal.toFixed(2)},${r.interest.toFixed(2)},${r.remaining.toFixed(2)}`)];
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `还款计划表_${state.method}_${todayStr()}.csv`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        showToast('已导出 CSV 还款计划表');
+      });
+
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
