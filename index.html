@@ -215,6 +215,7 @@
         <p>支持 5 种还款方式、年/月/日利率互转、真实年化 IRR 测算、方案对比与提前还款模拟</p>
       </div>
       <div class="actions">
+        <button id="btnGoReverse" type="button" class="btn" style="border-color:var(--primary); color:var(--primary);">利率反推</button>
         <button id="btnCopySummary" type="button" class="btn">复制结果</button>
         <button id="btnExportCsv" type="button" class="btn btn-primary">导出计划表 CSV</button>
       </div>
@@ -450,6 +451,7 @@
             <button type="button" role="tab" data-tab="schedule" aria-selected="false" class="tab-btn">还款计划表</button>
             <button type="button" role="tab" data-tab="compare" aria-selected="false" class="tab-btn">五种方案对比</button>
             <button type="button" role="tab" data-tab="prepay" aria-selected="false" class="tab-btn">提前还款试算</button>
+            <button type="button" role="tab" data-tab="reverse" aria-selected="false" class="tab-btn">利率反推</button>
           </div>
 
           <div id="panel-chart" class="tab-panel stack">
@@ -540,6 +542,65 @@
               <div id="prepayDetailText" class="prepay-note"></div>
             </div>
           </div>
+
+          <div id="panel-reverse" class="tab-panel stack hidden">
+            <div class="field-top" style="flex-wrap:wrap;">
+              <span class="text-muted" style="font-size:12px;">已知本金、期限与总利息（或月供/还款总额），反推真实年化利率、月息与日息。</span>
+              <button id="btnRevSyncFromLeft" type="button" class="btn-link">同步左侧本金/期限</button>
+            </div>
+            <div class="adv-grid" style="margin-top:0;">
+              <div class="field">
+                <label for="revPrincipalInput" class="label">借款本金（元）</label>
+                <input id="revPrincipalInput" type="number" min="0" step="any" value="100000" />
+              </div>
+              <div class="field">
+                <label for="revTermInput" class="label">借款期限</label>
+                <div style="display:flex; gap:6px;">
+                  <input id="revTermInput" type="number" min="1" step="1" value="12" />
+                  <select id="revTermUnitSelect" style="width:82px; flex-shrink:0;">
+                    <option value="month" selected>个月</option>
+                    <option value="year">年</option>
+                    <option value="day">天</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="revMethodSelect" class="label">还款方式</label>
+                <select id="revMethodSelect">
+                  <option value="equal_installment" selected>等额本息</option>
+                  <option value="equal_principal">等额本金</option>
+                  <option value="interest_first">先息后本</option>
+                  <option value="lump_sum">到期一次还本付息</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="revKnownTypeSelect" class="label">已知条件</label>
+                <select id="revKnownTypeSelect">
+                  <option value="total_interest" selected>总利息（元）</option>
+                  <option value="monthly_payment">每期还款额（元）</option>
+                  <option value="total_payment">还款总额（元）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label id="revKnownValueLabel" for="revKnownValueInput" class="label">总利息金额（元）</label>
+                <input id="revKnownValueInput" type="number" min="0" step="any" value="12314.82" />
+              </div>
+              <div class="field">
+                <label for="revFeeInput" class="label">一次性手续费 / 砍头息（元）</label>
+                <input id="revFeeInput" type="number" min="0" step="any" value="0" />
+              </div>
+            </div>
+            <label class="text-muted" style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; user-select:none;">
+              <input id="revUseAdvancedCheck" type="checkbox" checked />
+              <span id="revAdvancedDesc">沿用左侧「更多设置」（计息基准、按日模式、首期还款日与折扣）</span>
+            </label>
+            <div id="revErrorBox" class="notice text-warn hidden"></div>
+            <div id="revResultGrid" class="kpi-grid" style="border-top:none; padding-top:0;"></div>
+            <div id="revDetailBox" class="prepay-note" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+              <span id="revDetailText"></span>
+              <button id="btnApplyReverse" type="button" class="btn btn-primary" style="flex-shrink:0;">应用到主计算器查看明细</button>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -579,9 +640,18 @@
         prepayPeriod: 6,
         prepayAmount: 30000,
         prepayStrategy: 'shorten',
+        revPrincipal: 100000,
+        revTermValue: 12,
+        revTermUnit: 'month',
+        revMethod: 'equal_installment',
+        revKnownType: 'total_interest',
+        revKnownValue: 12314.82,
+        revFee: 0,
+        revUseAdvanced: true,
       };
 
       let lastResult = null;
+      let lastReverseResult = null;
 
       function todayStr() {
         const d = new Date();
@@ -1069,6 +1139,109 @@
         document.getElementById('prepayDetailText').textContent = `在第 ${k} 期（${rowAtK.date}）还款后，原剩余本金为 ${fmtMoney(remBefore)}；提前归还 ${fmtMoney(capped)}${note}，后续利息将从 ${fmtMoney(remOrigInt)} 降至 ${fmtMoney(newInt)}，共节省利息 ${fmtMoney(savedInt)}，剩余还款期数变为 ${newPeriods} 期。`;
       }
 
+      function solveReverseRate() {
+        const P = Math.max(0, Number(state.revPrincipal) || 0);
+        const fee = Math.max(0, Number(state.revFee) || 0);
+        const rawTerm = Math.max(1, Math.round(Number(state.revTermValue) || 1));
+        const unit = state.revTermUnit, method = state.revMethod, knownType = state.revKnownType;
+        const knownVal = Number(state.revKnownValue);
+        const dayBasis = state.revUseAdvanced ? state.dayBasis : 365;
+        const lumpMode = state.revUseAdvanced ? state.lumpMode : 'simple';
+        const startDate = state.revUseAdvanced ? state.startDate : todayStr();
+        const repayOpt = state.revUseAdvanced
+          ? getRepayOpt()
+          : { repayDayMode: 'same_day', firstRepayDate: '', firstPeriodMode: 'actual_days', calcEngine: 'standard', firstDiscount: 10 };
+
+        if (P <= 0) return { error: '请输入大于 0 的借款本金。' };
+        if (fee >= P) return { error: '一次性手续费不能大于或等于借款本金。' };
+        if (!isFinite(knownVal) || knownVal < 0) return { error: '请输入有效的已知金额（不能为负数）。' };
+
+        const termInfo = unit === 'year'
+          ? { months: rawTerm * 12, days: rawTerm * dayBasis, isDayMode: false, raw: rawTerm }
+          : unit === 'month'
+            ? { months: rawTerm, days: Math.round(rawTerm * (dayBasis / 12)), isDayMode: false, raw: rawTerm }
+            : { months: Math.max(1, Math.round(rawTerm / 30)), days: rawTerm, isDayMode: true, raw: rawTerm };
+
+        const makeRates = (ann) => ({ annual: ann, monthly: ann / 12, daily: ann / dayBasis });
+        const evalAt = (ann) => calculateLoan(method, P, termInfo, makeRates(ann), fee, startDate, dayBasis, lumpMode, repayOpt);
+
+        let getMetric, target;
+        if (knownType === 'total_interest') {
+          getMetric = (r) => r.totalInterest; target = knownVal;
+        } else if (knownType === 'total_payment') {
+          if (knownVal < P) return { error: '还款总额不能小于借款本金。' };
+          getMetric = (r) => r.principal + r.totalInterest; target = knownVal;
+        } else {
+          if (method === 'lump_sum') {
+            if (knownVal < P) return { error: '到期一次还款额不能小于借款本金。' };
+            getMetric = (r) => r.firstPayment; target = knownVal;
+          } else if (method === 'interest_first') {
+            getMetric = (r) => (r.periods > 1 ? r.regularPayment : r.schedule[0].interest); target = knownVal;
+          } else if (method === 'equal_principal') {
+            if (knownVal < P / termInfo.months - 0.01) return { error: `首月还款额不能低于每期应还本金（${fmtMoney(P / termInfo.months)}）。` };
+            getMetric = (r) => r.firstPayment; target = knownVal;
+          } else {
+            if (knownVal < P / termInfo.months - 0.01) return { error: `每期还款额过低，至少需达到 ${fmtMoney(P / termInfo.months)}（0 利率）才能还清本金。` };
+            getMetric = (r) => (r.periods > 1 ? r.regularPayment : r.firstPayment); target = knownVal;
+          }
+        }
+
+        const zeroRes = evalAt(0);
+        if (target <= getMetric(zeroRes) + 1e-6) return { nominalAnnual: 0, res: zeroRes, termInfo, dayBasis, rates: makeRates(0) };
+
+        let lo = 0, hi = 0.5;
+        while (getMetric(evalAt(hi)) < target && hi < 50) hi *= 2;
+        if (getMetric(evalAt(hi)) < target) return { error: '输入金额过高，对应年化利率已超过 5000%，请检查本金、期限和金额是否填写正确。' };
+        for (let iter = 0; iter < 65; iter++) {
+          const mid = (lo + hi) / 2, mVal = getMetric(evalAt(mid));
+          if (Math.abs(mVal - target) < 1e-5) { lo = hi = mid; break; }
+          if (mVal < target) lo = mid; else hi = mid;
+        }
+        const nominalAnnual = (lo + hi) / 2;
+        const rates = makeRates(nominalAnnual);
+        return { nominalAnnual, res: evalAt(nominalAnnual), termInfo, dayBasis, rates };
+      }
+
+      function renderReverse() {
+        const labelEl = document.getElementById('revKnownValueLabel');
+        if (state.revKnownType === 'total_interest') labelEl.textContent = '总利息金额（元）';
+        else if (state.revKnownType === 'total_payment') labelEl.textContent = '还款总额（本金 + 利息，元）';
+        else labelEl.textContent = state.revMethod === 'equal_principal' ? '首期还款额（元）'
+          : state.revMethod === 'interest_first' ? '每期付息额（元）'
+          : state.revMethod === 'lump_sum' ? '到期一次还款额（元）' : '每期标准月供（元）';
+
+        const tags = [`${state.dayBasis}天基准`];
+        if (state.calcEngine === 'actual_daily') tags.push('全周期按日');
+        if (state.repayDayMode === 'custom_first_date' && state.firstRepayDate) tags.push(`首期 ${state.firstRepayDate}`);
+        if (state.firstDiscount < 10) tags.push(`首期${state.firstDiscount}折`);
+        document.getElementById('revAdvancedDesc').textContent = `沿用左侧「更多设置」（当前：${tags.join(' · ')}）`;
+
+        const errBox = document.getElementById('revErrorBox');
+        const grid = document.getElementById('revResultGrid');
+        const detailBox = document.getElementById('revDetailBox');
+        const solved = solveReverseRate();
+        lastReverseResult = solved;
+
+        if (solved.error) {
+          errBox.textContent = solved.error; errBox.classList.remove('hidden');
+          grid.innerHTML = ''; detailBox.classList.add('hidden');
+          return;
+        }
+        errBox.classList.add('hidden'); detailBox.classList.remove('hidden');
+        const { nominalAnnual, res, rates, dayBasis, termInfo } = solved;
+        grid.innerHTML = `
+          <div class="kpi-box"><div class="kpi-label">单利年化 (IRR)</div><div class="kpi-num" style="font-size:16px; color:var(--primary);">${fmtPct(res.irrAnnual)}</div></div>
+          <div class="kpi-box"><div class="kpi-label">复利年化 (XIRR)</div><div class="kpi-num text-warn" style="font-size:16px;">${fmtPct(res.xirrAnnual)}</div></div>
+          <div class="kpi-box"><div class="kpi-label">折合月利率</div><div class="kpi-num">${(rates.monthly * 100).toFixed(3)}%</div></div>
+          <div class="kpi-box"><div class="kpi-label">折合日利率</div><div class="kpi-num">${(rates.daily * 10000).toFixed(3)}‱</div></div>
+        `;
+        const spanStr = termInfo.isDayMode ? `${termInfo.days} 天` : `${termInfo.months} 期`;
+        const pmtSummary = state.revMethod === 'lump_sum' ? `到期一次应还 ${fmtMoney(res.firstPayment)}`
+          : Math.abs(res.firstPayment - res.regularPayment) >= 0.01 ? `首期 ${fmtMoney(res.firstPayment)}，第 2 期起 ${fmtMoney(res.regularPayment)}` : `每期约 ${fmtMoney(res.firstPayment)}`;
+        const feeNote = res.fee > 0 ? `；扣除手续费 ${fmtMoney(res.fee)} 后实际到手 ${fmtMoney(res.principal - res.fee)}` : '';
+        document.getElementById('revDetailText').textContent = `按 ${dayBasis} 天/年基准反推：名义年化约 ${fmtPct(nominalAnnual)}（${spanStr}，总利息 ${fmtMoney(res.totalInterest)}，${pmtSummary}${feeNote}）。`;
+      }
+
       function updateAll() {
         const rates = getRates(), termInfo = getTermInfo();
         const parts = [];
@@ -1172,6 +1345,7 @@
         renderSchedule(result);
         renderCompare(termInfo, rates);
         renderPrepay(result, rates);
+        renderReverse();
       }
 
       function syncMethodPills() {
@@ -1266,11 +1440,48 @@
       document.getElementById('firstPeriodModeSelect').addEventListener('change', (e) => { state.firstPeriodMode = e.target.value; updateAll(); });
       document.getElementById('dayBasisSelect').addEventListener('change', (e) => { state.dayBasis = Number(e.target.value) || 365; updateAll(); });
       document.getElementById('lumpModeSelect').addEventListener('change', (e) => { state.lumpMode = e.target.value; updateAll(); });
-      document.querySelectorAll('[role="tab"]').forEach((tab) => tab.addEventListener('click', () => {
-        const next = tab.dataset.tab; state.activeTab = next;
+      function switchTab(next) {
+        state.activeTab = next;
         document.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === next)));
-        ['chart', 'schedule', 'compare', 'prepay'].forEach((id) => document.getElementById('panel-' + id).classList.toggle('hidden', id !== next));
-      }));
+        ['chart', 'schedule', 'compare', 'prepay', 'reverse'].forEach((id) => document.getElementById('panel-' + id).classList.toggle('hidden', id !== next));
+      }
+      document.querySelectorAll('[role="tab"]').forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+      document.getElementById('btnGoReverse').addEventListener('click', () => {
+        switchTab('reverse');
+        document.getElementById('panel-reverse').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.getElementById('revPrincipalInput').addEventListener('input', (e) => { state.revPrincipal = Math.max(0, parseFloat(e.target.value) || 0); renderReverse(); });
+      document.getElementById('revTermInput').addEventListener('input', (e) => { state.revTermValue = Math.max(1, parseInt(e.target.value, 10) || 1); renderReverse(); });
+      document.getElementById('revTermUnitSelect').addEventListener('change', (e) => { state.revTermUnit = e.target.value; renderReverse(); });
+      document.getElementById('revMethodSelect').addEventListener('change', (e) => { state.revMethod = e.target.value; renderReverse(); });
+      document.getElementById('revKnownTypeSelect').addEventListener('change', (e) => { state.revKnownType = e.target.value; renderReverse(); });
+      document.getElementById('revKnownValueInput').addEventListener('input', (e) => { state.revKnownValue = parseFloat(e.target.value); renderReverse(); });
+      document.getElementById('revFeeInput').addEventListener('input', (e) => { state.revFee = Math.max(0, parseFloat(e.target.value) || 0); renderReverse(); });
+      document.getElementById('revUseAdvancedCheck').addEventListener('change', (e) => { state.revUseAdvanced = e.target.checked; renderReverse(); });
+      document.getElementById('btnRevSyncFromLeft').addEventListener('click', () => {
+        state.revPrincipal = state.principalYuan; state.revTermValue = state.termValue; state.revTermUnit = state.termUnit;
+        if (state.method !== 'flat_rate') state.revMethod = state.method;
+        state.revFee = state.feeYuan;
+        document.getElementById('revPrincipalInput').value = Math.round(state.revPrincipal * 100) / 100;
+        document.getElementById('revTermInput').value = state.revTermValue;
+        document.getElementById('revTermUnitSelect').value = state.revTermUnit;
+        document.getElementById('revMethodSelect').value = state.revMethod;
+        document.getElementById('revFeeInput').value = state.revFee;
+        renderReverse(); showToast('已同步左侧本金、期限与方式');
+      });
+      document.getElementById('btnApplyReverse').addEventListener('click', () => {
+        if (!lastReverseResult || lastReverseResult.error) return;
+        state.method = state.revMethod; state.principalYuan = state.revPrincipal;
+        state.termUnit = state.revTermUnit; state.termValue = state.revTermValue;
+        state.rateType = 'annual'; state.rateValue = Number((lastReverseResult.nominalAnnual * 100).toFixed(4));
+        state.feeYuan = state.revFee;
+        syncMethodPills(); setTermUnit(state.termUnit); syncSeg('[data-rate-type]', 'rateType', 'annual');
+        document.getElementById('rateUnitLabel').textContent = '% / 年';
+        principalInput.value = state.amountUnit === 'wan' ? Number((state.principalYuan / 10000).toFixed(4)) : Math.round(state.principalYuan * 100) / 100;
+        termInput.value = state.termValue; rateInput.value = state.rateValue; document.getElementById('feeInput').value = state.feeYuan;
+        updateAll(); switchTab('schedule'); showToast(`已将反推年化 ${state.rateValue}% 应用到主计算器`);
+      });
       document.querySelectorAll('[data-granularity]').forEach((b) => b.addEventListener('click', () => {
         state.chartGranularity = b.dataset.granularity; syncSeg('[data-granularity]', 'granularity', state.chartGranularity);
         if (lastResult) renderChart(lastResult.result);
